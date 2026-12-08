@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LuminaWishes — Private Birthday Card Creator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .font-serif-display { font-family: 'Playfair Display', serif; }
+        .font-bold-display { font-family: 'Space Grotesk', sans-serif; }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float { animation: float 4s ease-in-out infinite; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <header class="w-full py-3.5 px-6 bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 flex justify-between items-center">
+        <div class="flex items-center gap-2.5">
+            <span class="text-2xl">✨</span>
+            <div>
+                <h1 class="font-bold text-lg tracking-tight text-slate-900 leading-none">Lumina<span class="text-rose-500">Wishes</span></h1>
+                <p class="text-[11px] text-slate-500 font-medium">Private Birthday Cards</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2.5">
+            <span id="dbStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                ● Live Cloud Sync
+            </span>
+            <button onclick="resetToCreator()" id="createNewBtn" class="hidden px-4 py-2 rounded-full text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700 transition">
+                + Make Your Own Wish
+            </button>
+        </div>
+    </header>
+
+    <!-- PIN Gate (Shown if the sender protected the card with a PIN) -->
+    <section id="pinGate" class="hidden flex-1 flex items-center justify-center p-6">
+        <div class="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-200 text-center space-y-5">
+            <div class="w-14 h-14 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center text-2xl mx-auto">🔒</div>
+            <div>
+                <h2 class="text-xl font-bold text-slate-900">Private Birthday Wish</h2>
+                <p class="text-sm text-slate-500 mt-1">Enter the secret PIN shared by the sender to unlock your card.</p>
+            </div>
+            <input type="password" id="unlockPinInput" maxlength="8" placeholder="Enter PIN" 
+                onkeydown="if(event.key==='Enter') attemptPinUnlock()"
+                class="w-full text-center tracking-widest text-lg font-bold px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <p id="pinError" class="hidden text-xs font-semibold text-rose-600">Incorrect PIN. Please try again.</p>
+            <button onclick="attemptPinUnlock()" id="unlockBtn" class="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800 transition">
+                Unlock Card
+            </button>
+        </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main id="mainWorkspace" class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Left Panel: Creator Controls -->
+        <section id="editorPanel" class="lg:col-span-5 bg-white p-6 rounded-3xl shadow-sm border border-slate-200/80 space-y-5">
+            <div>
+                <h2 class="text-base font-bold text-slate-900">1. Select Relationship Theme</h2>
+                <p class="text-xs text-slate-500 mb-3">Cute aesthetics for girls, sleek bold themes for boys.</p>
+                <div id="categoryGrid" class="grid grid-cols-2 gap-2"></div>
+            </div>
+
+            <hr class="border-slate-100">
+
+            <div class="space-y-3.5">
+                <h2 class="text-base font-bold text-slate-900">2. Customize Your Card</h2>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">To (Recipient)</label>
+                        <input type="text" id="recipientInput" value="Maya" oninput="updateCardPreview()" 
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm font-medium">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">From (You)</label>
+                        <input type="text" id="senderInput" value="Aarav" oninput="updateCardPreview()" 
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm font-medium">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Choose a Template</label>
+                    <select id="templateSelect" onchange="applyTemplate()" 
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm font-medium bg-white">
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Birthday Message</label>
+                    <textarea id="messageInput" rows="4" oninput="updateCardPreview()" 
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm leading-relaxed"></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Add Photo (Optional)</label>
+                        <input type="file" id="photoInput" accept="image/*" onchange="handlePhotoUpload(event)"
+                            class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Secret PIN (Optional)</label>
+                        <input type="text" id="pinInput" maxlength="8" placeholder="e.g. 2508" 
+                            class="w-full px-3.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-100 border border-slate-200/80 flex items-start gap-2.5">
+                <span class="text-base">🛡️</span>
+                <p class="text-xs text-slate-700 leading-snug">
+                    <strong>Private by Design:</strong> Each card generates an unguessable 128-bit private link. Public listing is blocked, and adding a PIN ensures only your recipient can unlock it.
+                </p>
+            </div>
+
+            <button onclick="saveAndGenerateLink()" id="saveBtn" class="w-full py-3.5 rounded-xl font-bold text-sm bg-slate-900 text-white shadow-md hover:bg-slate-800 transition flex items-center justify-center gap-2">
+                <span>🔗 Create Private Wish Link</span>
+            </button>
+
+            <!-- Share Output Box -->
+            <div id="shareResultBox" class="hidden p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-2">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-rose-900">Private Link Ready to Send!</span>
+                    <span id="storageUsedTag" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-white text-rose-700">Saved</span>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="shareUrlOutput" readonly class="flex-1 text-xs px-3 py-2 rounded-lg bg-white border border-rose-200 text-slate-700 font-mono">
+                    <button onclick="copyGeneratedLink()" id="copyLinkBtn" class="px-4 py-2 rounded-lg bg-rose-500 text-white text-xs font-bold hover:bg-rose-600 transition">
+                        Copy
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Panel: Live Card Display -->
+        <section id="cardContainer" class="lg:col-span-7 flex flex-col items-center justify-center min-h-[540px]">
+            
+            <div id="birthdayCard" class="w-full max-w-xl rounded-[2rem] p-8 md:p-12 shadow-2xl relative overflow-hidden transition-all duration-500 border">
+                <div id="blob1" class="absolute -top-20 -right-20 w-64 h-64 rounded-full blur-3xl opacity-40 pointer-events-none"></div>
+                <div id="blob2" class="absolute -bottom-20 -left-20 w-64 h-64 rounded-full blur-3xl opacity-40 pointer-events-none"></div>
+
+                <div class="relative z-10 text-center space-y-5">
+                    <div id="cardBadge" class="inline-block px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest shadow-sm">
+                        Special Day
+                    </div>
+
+                    <div id="cardPhotoWrapper" class="hidden mx-auto w-32 h-32 rounded-2xl overflow-hidden shadow-lg border-4 border-white/60 rotate-2">
+                        <img id="cardPhoto" src="" alt="Memory" class="w-full h-full object-cover">
+                    </div>
+
+                    <div id="cardIcon" class="text-5xl animate-float py-1">🎂</div>
+
+                    <div class="space-y-1">
+                        <p class="text-xs uppercase tracking-widest font-semibold opacity-75">Happy Birthday</p>
+                        <h2 id="cardTitle" class="text-4xl md:text-5xl font-bold tracking-tight">Maya!</h2>
+                    </div>
+
+                    <div id="divider" class="w-16 h-1 mx-auto rounded-full opacity-50"></div>
+
+                    <p id="cardMessage" class="text-base md:text-lg leading-relaxed max-w-md mx-auto whitespace-pre-line">
+                        Wishing you a wonderful day!
+                    </p>
+
+                    <div class="pt-3">
+                        <p class="text-[11px] uppercase tracking-widest opacity-60 mb-1">With Love & Best Wishes,</p>
+                        <p id="cardSender" class="text-xl font-bold">Aarav</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex gap-3">
+                <button onclick="triggerCelebration()" class="px-5 py-2.5 rounded-full bg-white text-slate-800 shadow-md border border-slate-200 text-xs font-bold hover:bg-slate-50 transition">
+                    🎉 Pop Confetti
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // ============================================================
+        // 1. PRE-CONFIGURED SUPABASE CREDENTIALS
+        // ============================================================
+        const SUPABASE_URL = "https://tugvqwezkhunnirtumkl.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_22AXIYTxtW98DnN5OaHvvA_7WntsCSF";
+
+        let supabaseClient = null;
+        let currentCategory = 'sister';
+        let uploadedPhotoDataUrl = null;
+        let activeSlug = null;
+
+        // ============================================================
+        // 2. RELATIONSHIP THEMES & TEMPLATES
+        // ============================================================
+        const themes = {
+            sister: {
+                label: "Sister 🌸", icon: "🌷", badge: "Best Sister Ever",
+                cardBg: "bg-gradient-to-br from-rose-50 via-pink-50 to-amber-50 border-rose-200 text-rose-950",
+                badgeStyle: "bg-rose-200/80 text-rose-800", blob1: "bg-pink-300", blob2: "bg-amber-200", divider: "bg-rose-400",
+                fontClass: "font-serif-display", confettiColors: ['#fb7185', '#f472b6', '#fcd34d'],
+                templates: [
+                    { title: "Sweet & Heartfelt", text: "To my built-in best friend and favorite human—may your birthday be as bright, sweet, and wonderful as your heart. Keep shining always!" },
+                    { title: "Cute & Playful", text: "Happy Birthday to the cooler sister (don't let it go to your head!). Wishing you endless cake, laughter, and magic today." }
+                ]
+            },
+            brother: {
+                label: "Brother ⚡", icon: "🔥", badge: "Legend Status",
+                cardBg: "bg-gradient-to-br from-slate-900 via-slate-800 to-zinc-900 border-slate-700 text-white",
+                badgeStyle: "bg-amber-500/20 text-amber-400 border border-amber-500/30", blob1: "bg-blue-600", blob2: "bg-amber-500", divider: "bg-amber-500",
+                fontClass: "font-bold-display", confettiColors: ['#f59e0b', '#3b82f6', '#ffffff'],
+                templates: [
+                    { title: "Bold & Respectful", text: "Happy Birthday, bro! Here’s to another year of crushing goals, making memories, and having each other's backs no matter what. Stay unstoppable." },
+                    { title: "Brotherhood Banter", text: "Another year older, still trying to keep up with me! Have an epic birthday filled with good food, great company, and zero stress." }
+                ]
+            },
+            gf: {
+                label: "Girlfriend 💖", icon: "🦋", badge: "My Favorite Person",
+                cardBg: "bg-gradient-to-br from-fuchsia-50 via-rose-100 to-purple-100 border-pink-300 text-fuchsia-950",
+                badgeStyle: "bg-white/80 text-pink-600", blob1: "bg-rose-400", blob2: "bg-purple-300", divider: "bg-pink-500",
+                fontClass: "font-serif-display", confettiColors: ['#ec4899', '#d946ef', '#fda4af'],
+                templates: [
+                    { title: "Romantic & Dreamy", text: "Happy Birthday, my love. Every single day with you feels like a celebration, and today is all about reminding you how deeply cherished you are." },
+                    { title: "Cute & Affectionate", text: "To the girl who makes my heart smile effortlessly—wishing you the cutest, happiest birthday filled with all your favorite things. I adore you!" }
+                ]
+            },
+            bf: {
+                label: "Boyfriend 🖤", icon: "🥂", badge: "My King",
+                cardBg: "bg-gradient-to-br from-neutral-950 via-stone-900 to-emerald-950 border-emerald-800/60 text-stone-100",
+                badgeStyle: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30", blob1: "bg-emerald-600", blob2: "bg-teal-700", divider: "bg-emerald-400",
+                fontClass: "font-bold-display", confettiColors: ['#10b981', '#fbbf24', '#e5e7eb'],
+                templates: [
+                    { title: "Deep & Grounded", text: "Happy Birthday to the man who brings strength, laughter, and adventure into my life every day. Wishing you success, peace, and an unforgettable year ahead." },
+                    { title: "Cool & Loving", text: "Cheers to you on your birthday, handsome. Thank you for being my rock and my favorite adventure partner. Tonight we celebrate you properly!" }
+                ]
+            },
+            femaleFriend: {
+                label: "Female Friend ✨", icon: "🧁", badge: "Soul Sister",
+                cardBg: "bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50 border-amber-200 text-amber-950",
+                badgeStyle: "bg-amber-200/70 text-amber-900", blob1: "bg-orange-300", blob2: "bg-rose-300", divider: "bg-amber-500",
+                fontClass: "font-serif-display", confettiColors: ['#fb923c', '#f472b6', '#fde047'],
+                templates: [
+                    { title: "Bestie Vibes", text: "Happy Birthday to the life of the party and my go-to confidante! May your coffee be strong, your mood bright, and your year pure magic." },
+                    { title: "Sweet Friendship", text: "Life is infinitely brighter with a friend like you in it. Wishing you a day overflowing with sunshine, laughter, and sweet surprises!" }
+                ]
+            },
+            maleFriend: {
+                label: "Male Friend 🍻", icon: "🚀", badge: "Day One Homie",
+                cardBg: "bg-gradient-to-br from-blue-950 via-indigo-950 to-slate-900 border-blue-800 text-blue-50",
+                badgeStyle: "bg-sky-500/20 text-sky-300 border border-sky-400/30", blob1: "bg-sky-500", blob2: "bg-indigo-600", divider: "bg-sky-400",
+                fontClass: "font-bold-display", confettiColors: ['#38bdf8', '#818cf8', '#facc15'],
+                templates: [
+                    { title: "Classic Bro Wish", text: "Happy Birthday, man! Grateful for all the laughs, late-night talks, and good times. Wishing you big wins and good health this year." },
+                    { title: "Hype & Energy", text: "Level up day! Wishing a legendary birthday to one of the realest guys I know. Keep winning and let's celebrate soon!" }
+                ]
+            },
+            mom: {
+                label: "Mom 💐", icon: "👑", badge: "Queen of Our Hearts",
+                cardBg: "bg-gradient-to-br from-purple-50 via-pink-50 to-rose-50 border-purple-200 text-purple-950",
+                badgeStyle: "bg-purple-200/80 text-purple-900", blob1: "bg-purple-300", blob2: "bg-rose-200", divider: "bg-purple-400",
+                fontClass: "font-serif-display", confettiColors: ['#c084fc', '#f472b6', '#fcd34d'],
+                templates: [
+                    { title: "Warm & Grateful", text: "Happy Birthday, Mom! Thank you for your endless warmth, wisdom, and unconditional love. You deserve all the happiness and pampering in the world today." }
+                ]
+            },
+            dad: {
+                label: "Dad 🏆", icon: "🧭", badge: "Our Guiding Star",
+                cardBg: "bg-gradient-to-br from-stone-900 via-neutral-800 to-amber-950 border-amber-700/50 text-amber-50",
+                badgeStyle: "bg-amber-500/20 text-amber-300 border border-amber-500/30", blob1: "bg-amber-600", blob2: "bg-stone-600", divider: "bg-amber-500",
+                fontClass: "font-bold-display", confettiColors: ['#d97706', '#fef3c7', '#9ca3af'],
+                templates: [
+                    { title: "Respect & Gratitude", text: "Happy Birthday, Dad. Thank you for always being our steady anchor, mentor, and hero. Wishing you great health, relaxation, and pride in all you've built." }
+                ]
+            }
+        };
+
+        // ============================================================
+        // 3. SECURITY HELPERS (128-BIT UNGUESSABLE SLUG + SHA-256 PIN)
+        // ============================================================
+        function generateHighEntropySlug() {
+            const bytes = crypto.getRandomValues(new Uint8Array(16));
+            return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function hashPin(pin) {
+            if (!pin) return null;
+            const data = new TextEncoder().encode(pin.trim());
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hashBuffer), b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // ============================================================
+        // 4. SUPABASE INITIALIZATION
+        // ============================================================
+        function initSupabase() {
+            const badge = document.getElementById('dbStatusBadge');
+            try {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800";
+                badge.textContent = "● Cloud Connected";
+            } catch (e) {
+                console.error("Supabase init failed:", e);
+                badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800";
+                badge.textContent = "● Offline Mode";
+            }
+        }
+
+        // ============================================================
+        // 5. SAVE & FETCH WISHES VIA SECURE RPC
+        // ============================================================
+        async function saveAndGenerateLink() {
+            const btn = document.getElementById('saveBtn');
+            btn.disabled = true;
+            btn.textContent = "Saving Wish...";
+
+            try {
+                const pin = document.getElementById('pinInput').value.trim();
+                const pinHash = await hashPin(pin);
+                const secretSlug = generateHighEntropySlug();
+
+                const record = {
+                    secret_slug: secretSlug,
+                    category: currentCategory,
+                    recipient_name: document.getElementById('recipientInput').value.trim() || "Friend",
+                    sender_name: document.getElementById('senderInput').value.trim() || "Someone Special",
+                    message: document.getElementById('messageInput').value,
+                    photo_data: uploadedPhotoDataUrl,
+                    pin_hash: pinHash
+                };
+
+                const { error } = await supabaseClient.from('birthday_cards').insert([record]);
+                if (error) throw new Error(error.message);
+
+                const shareUrl = `${window.location.origin}${window.location.pathname}?w=${secretSlug}`;
+                document.getElementById('shareUrlOutput').value = shareUrl;
+                document.getElementById('storageUsedTag').textContent = pin ? "PIN Protected" : "Saved Securely";
+                document.getElementById('shareResultBox').classList.remove('hidden');
+                triggerCelebration();
+            } catch (err) {
+                alert("Could not save wish: " + err.message + "\n\nMake sure you ran the SQL setup script in your Supabase SQL Editor.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = "<span>🔗 Create Private Wish Link</span>";
+            }
+        }
+
+        async function fetchWishFromBackend(slug, pin = null) {
+            const pinHash = await hashPin(pin);
+            const { data, error } = await supabaseClient.rpc('get_private_wish', {
+                p_slug: slug,
+                p_pin_hash: pinHash
+            });
+            if (error) throw new Error(error.message);
+            return data;
+        }
+
+        async function checkUrlForSharedWish() {
+            const params = new URLSearchParams(window.location.search);
+            const slug = params.get('w');
+            if (!slug) return false;
+
+            activeSlug = slug;
+
+            // Hide creator panel for recipient
+            document.getElementById('editorPanel').classList.add('hidden');
+            document.getElementById('cardContainer').classList.remove('lg:col-span-7');
+            document.getElementById('cardContainer').classList.add('lg:col-span-12', 'py-6');
+            document.getElementById('createNewBtn').classList.remove('hidden');
+
+            try {
+                const res = await fetchWishFromBackend(slug, null);
+                if (res.status === 'not_found') {
+                    alert("This birthday wish was not found or the link is invalid.");
+                } else if (res.status === 'pin_required') {
+                    document.getElementById('mainWorkspace').classList.add('hidden');
+                    document.getElementById('pinGate').classList.remove('hidden');
+                } else if (res.status === 'ok') {
+                    renderReceivedCard(res);
+                }
+            } catch (err) {
+                alert("Error loading wish: " + err.message);
+            }
+            return true;
+        }
+
+        async function attemptPinUnlock() {
+            const pin = document.getElementById('unlockPinInput').value.trim();
+            if (!pin || !activeSlug) return;
+
+            const btn = document.getElementById('unlockBtn');
+            btn.disabled = true;
+            btn.textContent = "Checking...";
+
+            try {
+                const res = await fetchWishFromBackend(activeSlug, pin);
+                if (res.status === 'ok') {
+                    document.getElementById('pinGate').classList.add('hidden');
+                    document.getElementById('mainWorkspace').classList.remove('hidden');
+                    renderReceivedCard(res);
+                } else {
+                    document.getElementById('pinError').classList.remove('hidden');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Unlock Card";
+            }
+        }
+
+        function renderReceivedCard(data) {
+            selectCategory(data.category, false);
+            document.getElementById('cardTitle').textContent = `${data.recipient_name}!`;
+            document.getElementById('cardSender').textContent = data.sender_name;
+            document.getElementById('cardMessage').textContent = data.message;
+
+            if (data.photo_data) {
+                document.getElementById('cardPhoto').src = data.photo_data;
+                document.getElementById('cardPhotoWrapper').classList.remove('hidden');
+                document.getElementById('cardIcon').classList.add('hidden');
+            }
+            setTimeout(triggerCelebration, 350);
+        }
+
+        // ============================================================
+        // 6. UI HELPERS & IMAGE COMPRESSION
+        // ============================================================
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 420;
+                    const scale = Math.min(maxDim / img.width, maxDim / img.height, 1);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    uploadedPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+
+                    document.getElementById('cardPhoto').src = uploadedPhotoDataUrl;
+                    document.getElementById('cardPhotoWrapper').classList.remove('hidden');
+                    document.getElementById('cardIcon').classList.add('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function selectCategory(key, overwriteText = true) {
+            currentCategory = themes[key] ? key : 'sister';
+            const theme = themes[currentCategory];
+
+            Object.keys(themes).forEach(k => {
+                const btn = document.getElementById(`cat-${k}`);
+                if (!btn) return;
+                btn.className = k === currentCategory
+                    ? "px-3 py-2 rounded-xl text-xs font-bold border-2 border-slate-900 bg-slate-900 text-white shadow-sm text-left"
+                    : "px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-left";
+            });
+
+            const select = document.getElementById('templateSelect');
+            select.innerHTML = '';
+            theme.templates.forEach((tpl, idx) => {
+                const opt = document.createElement('option');
+                opt.value = idx;
+                opt.textContent = tpl.title;
+                select.appendChild(opt);
+            });
+
+            if (overwriteText) {
+                document.getElementById('messageInput').value = theme.templates[0].text;
+            }
+
+            const card = document.getElementById('birthdayCard');
+            card.className = `w-full max-w-xl rounded-[2rem] p-8 md:p-12 shadow-2xl relative overflow-hidden transition-all duration-500 border ${theme.cardBg}`;
+            document.getElementById('cardBadge').className = `inline-block px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest shadow-sm ${theme.badgeStyle}`;
+            document.getElementById('cardBadge').textContent = theme.badge;
+            document.getElementById('cardIcon').textContent = theme.icon;
+            document.getElementById('blob1').className = `absolute -top-20 -right-20 w-64 h-64 rounded-full blur-3xl opacity-40 pointer-events-none ${theme.blob1}`;
+            document.getElementById('blob2').className = `absolute -bottom-20 -left-20 w-64 h-64 rounded-full blur-3xl opacity-40 pointer-events-none ${theme.blob2}`;
+            document.getElementById('divider').className = `w-16 h-1 mx-auto rounded-full opacity-60 ${theme.divider}`;
+            document.getElementById('cardTitle').className = `text-4xl md:text-5xl font-bold tracking-tight ${theme.fontClass}`;
+
+            if (overwriteText) updateCardPreview();
+        }
+
+        function applyTemplate() {
+            const idx = document.getElementById('templateSelect').value;
+            document.getElementById('messageInput').value = themes[currentCategory].templates[idx].text;
+            updateCardPreview();
+        }
+
+        function updateCardPreview() {
+            document.getElementById('cardTitle').textContent = `${document.getElementById('recipientInput').value.trim() || "Friend"}!`;
+            document.getElementById('cardSender').textContent = document.getElementById('senderInput').value.trim() || "Me";
+            document.getElementById('cardMessage').textContent = document.getElementById('messageInput').value;
+        }
+
+        function triggerCelebration() {
+            confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 }, colors: themes[currentCategory].confettiColors });
+        }
+
+        function copyGeneratedLink() {
+            const input = document.getElementById('shareUrlOutput');
+            navigator.clipboard.writeText(input.value).then(() => {
+                const btn = document.getElementById('copyLinkBtn');
+                btn.textContent = "Copied!";
+                setTimeout(() => btn.textContent = "Copy", 2000);
+            });
+        }
+
+        function resetToCreator() {
+            window.location.href = window.location.pathname;
+        }
+
+        // Initialize
+        (async function init() {
+            const grid = document.getElementById('categoryGrid');
+            Object.keys(themes).forEach(key => {
+                const btn = document.createElement('button');
+                btn.id = `cat-${key}`;
+                btn.onclick = () => selectCategory(key);
+                btn.textContent = themes[key].label;
+                grid.appendChild(btn);
+            });
+
+            initSupabase();
+            const isViewingShared = await checkUrlForSharedWish();
+            if (!isViewingShared) {
+                selectCategory('sister');
+            }
+        })();
+    </script>
+</body>
+</html>
