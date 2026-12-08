@@ -7,45 +7,59 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Great+Vibes&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
-        .font-serif-display { font-family: 'Playfair Display', serif; }
-        .font-bold-display { font-family: 'Space Grotesk', sans-serif; }
-        @keyframes float {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-8px); }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; transition: background 0.6s ease, color 0.4s ease; }
+        .font-cute-script { font-family: 'Great Vibes', cursive; }
+        .font-cute-serif { font-family: 'Playfair Display', serif; }
+        .font-alpha-display { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.04em; }
+        .font-alpha-tech { font-family: 'Space Grotesk', sans-serif; }
+
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
         }
-        .animate-float { animation: float 4s ease-in-out infinite; }
+        @keyframes pulsePower {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.4)); }
+            50% { transform: scale(1.08); filter: drop-shadow(0 0 22px rgba(245, 158, 11, 0.8)); }
+        }
+        @keyframes driftUp {
+            0% { transform: translateY(100%) scale(0.8); opacity: 0; }
+            30% { opacity: 0.7; }
+            100% { transform: translateY(-120%) scale(1.2); opacity: 0; }
+        }
+        .anim-cute-float { animation: floatGentle 3.8s ease-in-out infinite; }
+        .anim-alpha-pulse { animation: pulsePower 2.4s ease-in-out infinite; }
+        .particle { position: absolute; pointer-events: none; animation: driftUp linear infinite; }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body id="pageBody" class="bg-rose-50/70 text-slate-800 min-h-screen flex flex-col">
 
     <!-- Navbar -->
-    <header class="w-full py-3.5 px-6 bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30 flex justify-between items-center">
+    <header id="topNav" class="w-full py-3.5 px-6 bg-white/80 backdrop-blur-md border-b border-rose-200/60 sticky top-0 z-30 flex justify-between items-center transition-all duration-500">
         <div class="flex items-center gap-2.5">
-            <span class="text-2xl">✨</span>
+            <span id="brandIcon" class="text-2xl">🌸</span>
             <div>
-                <h1 class="font-bold text-lg tracking-tight text-slate-900 leading-none">Lumina<span class="text-rose-500">Wishes</span></h1>
-                <p class="text-[11px] text-slate-500 font-medium">Private Birthday Cards</p>
+                <h1 id="brandTitle" class="font-extrabold text-lg tracking-tight text-slate-900 leading-none">Lumina<span class="text-rose-500">Wishes</span></h1>
+                <p id="brandSub" class="text-[11px] text-slate-500 font-medium">Private Birthday Cards</p>
             </div>
         </div>
         <div class="flex items-center gap-2.5">
             <span id="dbStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                ● Live Cloud Sync
+                ● Cloud Connected
             </span>
-            <button onclick="resetToCreator()" id="createNewBtn" class="hidden px-4 py-2 rounded-full text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700 transition">
+            <button onclick="resetToCreator()" id="createNewBtn" class="hidden px-4 py-2 rounded-full text-xs font-bold bg-rose-500 text-white hover:opacity-90 transition shadow-sm">
                 + Make Your Own Wish
             </button>
         </div>
     </header>
 
-    <!-- PIN Gate (Shown if the sender protected the card with a PIN) -->
+    <!-- PIN Gate -->
     <section id="pinGate" class="hidden flex-1 flex items-center justify-center p-6">
-        <div class="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-200 text-center space-y-5">
+        <div class="max-w-md w-full bg-white rounded-3xl p-8 shadow-2xl border border-slate-200 text-center space-y-5">
             <div class="w-14 h-14 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center text-2xl mx-auto">🔒</div>
             <div>
-                <h2 class="text-xl font-bold text-slate-900">Private Birthday Wish</h2>
+                <h2 class="text-xl font-bold text-slate-900">Private Birthday Card</h2>
                 <p class="text-sm text-slate-500 mt-1">Enter the secret PIN shared by the sender to unlock your card.</p>
             </div>
             <input type="password" id="unlockPinInput" maxlength="8" placeholder="Enter PIN" 
@@ -62,11 +76,21 @@
     <main id="mainWorkspace" class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
         <!-- Left Panel: Creator Controls -->
-        <section id="editorPanel" class="lg:col-span-5 bg-white p-6 rounded-3xl shadow-sm border border-slate-200/80 space-y-5">
+        <section id="editorPanel" class="lg:col-span-5 bg-white/95 backdrop-blur-sm p-6 rounded-3xl shadow-lg border border-slate-200/80 space-y-5">
             <div>
-                <h2 class="text-base font-bold text-slate-900">1. Select Relationship Theme</h2>
-                <p class="text-xs text-slate-500 mb-3">Cute aesthetics for girls, sleek bold themes for boys.</p>
-                <div id="categoryGrid" class="grid grid-cols-2 gap-2"></div>
+                <div class="flex justify-between items-center mb-1">
+                    <h2 class="text-base font-bold text-slate-900">1. Choose Who It's For</h2>
+                    <span id="vibeIndicator" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">💖 Warm & Cute Mode</span>
+                </div>
+                <p class="text-xs text-slate-500 mb-3">Plush oxytocin warmth for her • Bold alpha energy for him.</p>
+                
+                <!-- Female Group -->
+                <p class="text-[10px] font-extrabold uppercase tracking-widest text-rose-500 mb-1.5">For Her (Warmth & Affection)</p>
+                <div id="femaleGrid" class="grid grid-cols-2 gap-2 mb-3"></div>
+
+                <!-- Male Group -->
+                <p class="text-[10px] font-extrabold uppercase tracking-widest text-slate-600 mb-1.5">For Him (Power & Brotherhood)</p>
+                <div id="maleGrid" class="grid grid-cols-2 gap-2"></div>
             </div>
 
             <hr class="border-slate-100">
@@ -88,14 +112,14 @@
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Choose a Template</label>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Select Vibe & Message</label>
                     <select id="templateSelect" onchange="applyTemplate()" 
                         class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm font-medium bg-white">
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Birthday Message</label>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Personalize Message</label>
                     <textarea id="messageInput" rows="4" oninput="updateCardPreview()" 
                         class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900 text-sm leading-relaxed"></textarea>
                 </div>
@@ -114,26 +138,19 @@
                 </div>
             </div>
 
-            <div class="p-3 rounded-xl bg-slate-100 border border-slate-200/80 flex items-start gap-2.5">
-                <span class="text-base">🛡️</span>
-                <p class="text-xs text-slate-700 leading-snug">
-                    <strong>Private by Design:</strong> Each card generates an unguessable 128-bit private link. Public listing is blocked, and adding a PIN ensures only your recipient can unlock it.
-                </p>
-            </div>
-
-            <button onclick="saveAndGenerateLink()" id="saveBtn" class="w-full py-3.5 rounded-xl font-bold text-sm bg-slate-900 text-white shadow-md hover:bg-slate-800 transition flex items-center justify-center gap-2">
-                <span>🔗 Create Private Wish Link</span>
+            <button onclick="saveAndGenerateLink()" id="saveBtn" class="w-full py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-lg hover:opacity-95 transition flex items-center justify-center gap-2">
+                <span>🔗 Generate Private Wish Link</span>
             </button>
 
             <!-- Share Output Box -->
-            <div id="shareResultBox" class="hidden p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-2">
+            <div id="shareResultBox" class="hidden p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
                 <div class="flex justify-between items-center">
-                    <span class="text-xs font-bold text-rose-900">Private Link Ready to Send!</span>
-                    <span id="storageUsedTag" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-white text-rose-700">Saved</span>
+                    <span class="text-xs font-bold text-emerald-900">Private Link Ready! Only they can view it.</span>
+                    <span id="storageUsedTag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-emerald-700">Saved</span>
                 </div>
                 <div class="flex gap-2">
-                    <input type="text" id="shareUrlOutput" readonly class="flex-1 text-xs px-3 py-2 rounded-lg bg-white border border-rose-200 text-slate-700 font-mono">
-                    <button onclick="copyGeneratedLink()" id="copyLinkBtn" class="px-4 py-2 rounded-lg bg-rose-500 text-white text-xs font-bold hover:bg-rose-600 transition">
+                    <input type="text" id="shareUrlOutput" readonly class="flex-1 text-xs px-3 py-2 rounded-lg bg-white border border-emerald-200 text-slate-700 font-mono">
+                    <button onclick="copyGeneratedLink()" id="copyLinkBtn" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition">
                         Copy
                     </button>
                 </div>
@@ -141,44 +158,53 @@
         </section>
 
         <!-- Right Panel: Live Card Display -->
-        <section id="cardContainer" class="lg:col-span-7 flex flex-col items-center justify-center min-h-[540px]">
+        <section id="cardContainer" class="lg:col-span-7 flex flex-col items-center justify-center min-h-[560px]">
             
-            <div id="birthdayCard" class="w-full max-w-xl rounded-[2rem] p-8 md:p-12 shadow-2xl relative overflow-hidden transition-all duration-500 border">
-                <div id="blob1" class="absolute -top-20 -right-20 w-64 h-64 rounded-full blur-3xl opacity-40 pointer-events-none"></div>
-                <div id="blob2" class="absolute -bottom-20 -left-20 w-64 h-64 rounded-full blur-3xl opacity-40 pointer-events-none"></div>
+            <!-- Outer Card Shell -->
+            <div id="birthdayCard" class="w-full max-w-xl p-6 md:p-8 shadow-2xl relative overflow-hidden transition-all duration-500">
+                
+                <!-- Floating Ambient Particles Container -->
+                <div id="particleLayer" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
 
-                <div class="relative z-10 text-center space-y-5">
-                    <div id="cardBadge" class="inline-block px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest shadow-sm">
+                <!-- Ambient Glow Orbs -->
+                <div id="blob1" class="absolute -top-24 -right-24 w-72 h-72 rounded-full blur-3xl opacity-50 pointer-events-none"></div>
+                <div id="blob2" class="absolute -bottom-24 -left-24 w-72 h-72 rounded-full blur-3xl opacity-50 pointer-events-none"></div>
+
+                <!-- Inner Framed Card -->
+                <div id="cardInnerFrame" class="relative z-10 p-6 md:p-10 text-center space-y-5 transition-all duration-500">
+                    
+                    <div id="cardBadge" class="inline-block px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest shadow-sm">
                         Special Day
                     </div>
 
-                    <div id="cardPhotoWrapper" class="hidden mx-auto w-32 h-32 rounded-2xl overflow-hidden shadow-lg border-4 border-white/60 rotate-2">
+                    <!-- Optional Photo Frame -->
+                    <div id="cardPhotoWrapper" class="hidden mx-auto w-36 h-36 overflow-hidden shadow-xl transition-all">
                         <img id="cardPhoto" src="" alt="Memory" class="w-full h-full object-cover">
                     </div>
 
-                    <div id="cardIcon" class="text-5xl animate-float py-1">🎂</div>
+                    <div id="cardIcon" class="text-6xl py-1 inline-block">🎂</div>
 
                     <div class="space-y-1">
-                        <p class="text-xs uppercase tracking-widest font-semibold opacity-75">Happy Birthday</p>
-                        <h2 id="cardTitle" class="text-4xl md:text-5xl font-bold tracking-tight">Maya!</h2>
+                        <p id="cardKicker" class="text-xs uppercase tracking-[0.25em] font-bold opacity-80">Happy Birthday</p>
+                        <h2 id="cardTitle" class="text-5xl md:text-6xl font-bold leading-tight">Maya!</h2>
                     </div>
 
-                    <div id="divider" class="w-16 h-1 mx-auto rounded-full opacity-50"></div>
+                    <div id="divider" class="w-20 h-1 mx-auto rounded-full opacity-70"></div>
 
                     <p id="cardMessage" class="text-base md:text-lg leading-relaxed max-w-md mx-auto whitespace-pre-line">
                         Wishing you a wonderful day!
                     </p>
 
-                    <div class="pt-3">
-                        <p class="text-[11px] uppercase tracking-widest opacity-60 mb-1">With Love & Best Wishes,</p>
-                        <p id="cardSender" class="text-xl font-bold">Aarav</p>
+                    <div class="pt-4">
+                        <p id="cardSignOffLabel" class="text-[11px] uppercase tracking-widest opacity-65 mb-1">Forever Grateful For You,</p>
+                        <p id="cardSender" class="text-2xl font-bold">Aarav</p>
                     </div>
                 </div>
             </div>
 
             <div class="mt-6 flex gap-3">
-                <button onclick="triggerCelebration()" class="px-5 py-2.5 rounded-full bg-white text-slate-800 shadow-md border border-slate-200 text-xs font-bold hover:bg-slate-50 transition">
-                    🎉 Pop Confetti
+                <button onclick="triggerCelebration()" id="celebrateBtn" class="px-6 py-3 rounded-full bg-white text-slate-900 shadow-lg border border-slate-200 text-xs font-extrabold uppercase tracking-wider hover:scale-105 transition">
+                    🎉 Launch Celebration
                 </button>
             </div>
         </section>
@@ -186,102 +212,287 @@
 
     <script>
         // ============================================================
-        // 1. PRE-CONFIGURED SUPABASE CREDENTIALS
+        // 1. SUPABASE CONFIGURATION
         // ============================================================
         const SUPABASE_URL = "https://tugvqwezkhunnirtumkl.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_22AXIYTxtW98DnN5OaHvvA_7WntsCSF";
 
         let supabaseClient = null;
-        let currentCategory = 'sister';
+        let currentCategory = 'gf';
         let uploadedPhotoDataUrl = null;
         let activeSlug = null;
 
         // ============================================================
-        // 2. RELATIONSHIP THEMES & TEMPLATES
+        // 2. DUAL-ENERGY THEMES (OXYTOCIN CUTE vs TESTOSTERONE ALPHA)
         // ============================================================
         const themes = {
-            sister: {
-                label: "Sister 🌸", icon: "🌷", badge: "Best Sister Ever",
-                cardBg: "bg-gradient-to-br from-rose-50 via-pink-50 to-amber-50 border-rose-200 text-rose-950",
-                badgeStyle: "bg-rose-200/80 text-rose-800", blob1: "bg-pink-300", blob2: "bg-amber-200", divider: "bg-rose-400",
-                fontClass: "font-serif-display", confettiColors: ['#fb7185', '#f472b6', '#fcd34d'],
-                templates: [
-                    { title: "Sweet & Heartfelt", text: "To my built-in best friend and favorite human—may your birthday be as bright, sweet, and wonderful as your heart. Keep shining always!" },
-                    { title: "Cute & Playful", text: "Happy Birthday to the cooler sister (don't let it go to your head!). Wishing you endless cake, laughter, and magic today." }
-                ]
-            },
-            brother: {
-                label: "Brother ⚡", icon: "🔥", badge: "Legend Status",
-                cardBg: "bg-gradient-to-br from-slate-900 via-slate-800 to-zinc-900 border-slate-700 text-white",
-                badgeStyle: "bg-amber-500/20 text-amber-400 border border-amber-500/30", blob1: "bg-blue-600", blob2: "bg-amber-500", divider: "bg-amber-500",
-                fontClass: "font-bold-display", confettiColors: ['#f59e0b', '#3b82f6', '#ffffff'],
-                templates: [
-                    { title: "Bold & Respectful", text: "Happy Birthday, bro! Here’s to another year of crushing goals, making memories, and having each other's backs no matter what. Stay unstoppable." },
-                    { title: "Brotherhood Banter", text: "Another year older, still trying to keep up with me! Have an epic birthday filled with good food, great company, and zero stress." }
-                ]
-            },
+            // ---------------- FEMALE (OXYTOCIN & WARMTH) ----------------
             gf: {
-                label: "Girlfriend 💖", icon: "🦋", badge: "My Favorite Person",
-                cardBg: "bg-gradient-to-br from-fuchsia-50 via-rose-100 to-purple-100 border-pink-300 text-fuchsia-950",
-                badgeStyle: "bg-white/80 text-pink-600", blob1: "bg-rose-400", blob2: "bg-purple-300", divider: "bg-pink-500",
-                fontClass: "font-serif-display", confettiColors: ['#ec4899', '#d946ef', '#fda4af'],
+                gender: "female",
+                label: "Girlfriend 💖",
+                icon: "🥰",
+                kicker: "To The Girl Who Has My Whole Heart",
+                badge: "✨ My Safe Place & Favorite Soul ✨",
+                signOff: "Endlessly & Completely Yours,",
+                particles: ["💖", "🌸", "✨", "🦋", "💗"],
+                pageBg: "bg-gradient-to-br from-rose-100 via-pink-50 to-amber-50 text-rose-950",
+                navBg: "bg-white/80 border-rose-200/70 text-rose-950",
+                cardOuter: "rounded-[2.5rem] bg-gradient-to-br from-rose-200/90 via-pink-100 to-amber-100 border-2 border-white shadow-[0_25px_70px_-15px_rgba(244,63,94,0.35)] text-rose-950",
+                cardInner: "rounded-[2rem] bg-white/65 backdrop-blur-md border border-rose-200/80 shadow-inner",
+                badgeStyle: "rounded-full bg-gradient-to-r from-rose-400 to-pink-500 text-white",
+                photoStyle: "rounded-full border-4 border-rose-300 shadow-rose-300/60",
+                iconAnim: "anim-cute-float",
+                blob1: "bg-rose-400", blob2: "bg-amber-300", divider: "bg-rose-400",
+                titleFont: "font-cute-script text-6xl md:text-7xl text-rose-600 font-normal",
+                bodyFont: "font-cute-serif text-rose-900/90",
+                senderFont: "font-cute-script text-3xl text-rose-600",
+                ctaBtn: "bg-gradient-to-r from-rose-500 via-pink-500 to-amber-400 text-white",
+                confettiColors: ['#fb7185', '#f472b6', '#fda4af', '#fde047', '#ffffff'],
                 templates: [
-                    { title: "Romantic & Dreamy", text: "Happy Birthday, my love. Every single day with you feels like a celebration, and today is all about reminding you how deeply cherished you are." },
-                    { title: "Cute & Affectionate", text: "To the girl who makes my heart smile effortlessly—wishing you the cutest, happiest birthday filled with all your favorite things. I adore you!" }
+                    { 
+                        title: "Pure Oxytocin & Soul-Deep Love", 
+                        text: "Every single time you smile, the whole world feels softer, warmer, and infinitely brighter. You are the best part of my mornings, my favorite thought at midnight, and the sweetest blessing I’ve ever known. I hope today wraps you in the exact same warmth you give me every single day. Happy Birthday, my love." 
+                    },
+                    { 
+                        title: "Cute, Cozy & Affectionate", 
+                        text: "Happy Birthday to my favorite human, my cuddle partner, and the cutest soul on this planet! Thank you for making ordinary days feel like fairy tales. Get ready to be spoiled, hugged non-stop, and celebrated like the queen you are today." 
+                    },
+                    { 
+                        title: "Dreamy & Forever", 
+                        text: "If I could bottle up the happiness you bring into my life, it would glow brighter than a thousand stars. Here’s to holding your hand through every season, laughing until our stomachs hurt, and loving you deeper every year." 
+                    }
                 ]
             },
-            bf: {
-                label: "Boyfriend 🖤", icon: "🥂", badge: "My King",
-                cardBg: "bg-gradient-to-br from-neutral-950 via-stone-900 to-emerald-950 border-emerald-800/60 text-stone-100",
-                badgeStyle: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30", blob1: "bg-emerald-600", blob2: "bg-teal-700", divider: "bg-emerald-400",
-                fontClass: "font-bold-display", confettiColors: ['#10b981', '#fbbf24', '#e5e7eb'],
+            sister: {
+                gender: "female",
+                label: "Sister 🌸",
+                icon: "🌷",
+                kicker: "To My Built-In Best Friend",
+                badge: "🎀 Sweetest Soul & Forever Sister 🎀",
+                signOff: "With All My Heart, Always,",
+                particles: ["🌸", "🌷", "✨", "💕", "🧁"],
+                pageBg: "bg-gradient-to-br from-pink-100 via-rose-50 to-orange-50 text-rose-950",
+                navBg: "bg-white/80 border-pink-200/70 text-rose-950",
+                cardOuter: "rounded-[2.5rem] bg-gradient-to-br from-pink-200/80 via-rose-100 to-amber-100 border-2 border-white shadow-[0_25px_70px_-15px_rgba(236,72,153,0.3)] text-rose-950",
+                cardInner: "rounded-[2rem] bg-white/70 backdrop-blur-md border border-pink-200",
+                badgeStyle: "rounded-full bg-rose-400 text-white",
+                photoStyle: "rounded-3xl border-4 border-white shadow-pink-300/60 rotate-2",
+                iconAnim: "anim-cute-float",
+                blob1: "bg-pink-400", blob2: "bg-orange-200", divider: "bg-pink-400",
+                titleFont: "font-cute-script text-6xl md:text-7xl text-pink-600 font-normal",
+                bodyFont: "font-cute-serif text-rose-950/90",
+                senderFont: "font-cute-script text-3xl text-pink-600",
+                ctaBtn: "bg-gradient-to-r from-pink-500 to-rose-400 text-white",
+                confettiColors: ['#f472b6', '#fb7185', '#fcd34d', '#fbcfe8'],
                 templates: [
-                    { title: "Deep & Grounded", text: "Happy Birthday to the man who brings strength, laughter, and adventure into my life every day. Wishing you success, peace, and an unforgettable year ahead." },
-                    { title: "Cool & Loving", text: "Cheers to you on your birthday, handsome. Thank you for being my rock and my favorite adventure partner. Tonight we celebrate you properly!" }
-                ]
-            },
-            femaleFriend: {
-                label: "Female Friend ✨", icon: "🧁", badge: "Soul Sister",
-                cardBg: "bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50 border-amber-200 text-amber-950",
-                badgeStyle: "bg-amber-200/70 text-amber-900", blob1: "bg-orange-300", blob2: "bg-rose-300", divider: "bg-amber-500",
-                fontClass: "font-serif-display", confettiColors: ['#fb923c', '#f472b6', '#fde047'],
-                templates: [
-                    { title: "Bestie Vibes", text: "Happy Birthday to the life of the party and my go-to confidante! May your coffee be strong, your mood bright, and your year pure magic." },
-                    { title: "Sweet Friendship", text: "Life is infinitely brighter with a friend like you in it. Wishing you a day overflowing with sunshine, laughter, and sweet surprises!" }
-                ]
-            },
-            maleFriend: {
-                label: "Male Friend 🍻", icon: "🚀", badge: "Day One Homie",
-                cardBg: "bg-gradient-to-br from-blue-950 via-indigo-950 to-slate-900 border-blue-800 text-blue-50",
-                badgeStyle: "bg-sky-500/20 text-sky-300 border border-sky-400/30", blob1: "bg-sky-500", blob2: "bg-indigo-600", divider: "bg-sky-400",
-                fontClass: "font-bold-display", confettiColors: ['#38bdf8', '#818cf8', '#facc15'],
-                templates: [
-                    { title: "Classic Bro Wish", text: "Happy Birthday, man! Grateful for all the laughs, late-night talks, and good times. Wishing you big wins and good health this year." },
-                    { title: "Hype & Energy", text: "Level up day! Wishing a legendary birthday to one of the realest guys I know. Keep winning and let's celebrate soon!" }
+                    { 
+                        title: "Warm, Nostalgic & Heartfelt", 
+                        text: "No matter how grown up we get, you will always be my favorite person to laugh with until we can’t breathe. Having a sister like you is knowing I’ll never walk through life alone. May your year be filled with soft mornings, gentle love, and every dream coming true." 
+                    },
+                    { 
+                        title: "Sweet & Playful Sister Love", 
+                        text: "Happy Birthday to the prettier, sweeter, and slightly more dramatic half of our duo! Thank you for always having my back, sharing your closet, and making life so much warmer. You deserve the happiest day ever!" 
+                    }
                 ]
             },
             mom: {
-                label: "Mom 💐", icon: "👑", badge: "Queen of Our Hearts",
-                cardBg: "bg-gradient-to-br from-purple-50 via-pink-50 to-rose-50 border-purple-200 text-purple-950",
-                badgeStyle: "bg-purple-200/80 text-purple-900", blob1: "bg-purple-300", blob2: "bg-rose-200", divider: "bg-purple-400",
-                fontClass: "font-serif-display", confettiColors: ['#c084fc', '#f472b6', '#fcd34d'],
+                gender: "female",
+                label: "Mom 💐",
+                icon: "👑",
+                kicker: "To The Heartbeat Of Our Family",
+                badge: "💐 Queen of Warmth & Unconditional Love 💐",
+                signOff: "Forever Your Grateful Child,",
+                particles: ["💐", "✨", "💖", "🕊️", "🌸"],
+                pageBg: "bg-gradient-to-br from-purple-100 via-rose-50 to-amber-50 text-purple-950",
+                navBg: "bg-white/80 border-purple-200/70 text-purple-950",
+                cardOuter: "rounded-[2.5rem] bg-gradient-to-br from-purple-200/80 via-pink-100 to-amber-100 border-2 border-white shadow-[0_25px_70px_-15px_rgba(168,85,247,0.28)] text-purple-950",
+                cardInner: "rounded-[2rem] bg-white/75 backdrop-blur-md border border-purple-200",
+                badgeStyle: "rounded-full bg-gradient-to-r from-purple-500 to-pink-500 text-white",
+                photoStyle: "rounded-full border-4 border-purple-300 shadow-purple-300/60",
+                iconAnim: "anim-cute-float",
+                blob1: "bg-purple-300", blob2: "bg-rose-300", divider: "bg-purple-400",
+                titleFont: "font-cute-script text-6xl md:text-7xl text-purple-700 font-normal",
+                bodyFont: "font-cute-serif text-purple-950/90",
+                senderFont: "font-cute-script text-3xl text-purple-700",
+                ctaBtn: "bg-gradient-to-r from-purple-500 to-pink-500 text-white",
+                confettiColors: ['#c084fc', '#f472b6', '#fcd34d', '#e9d5ff'],
                 templates: [
-                    { title: "Warm & Grateful", text: "Happy Birthday, Mom! Thank you for your endless warmth, wisdom, and unconditional love. You deserve all the happiness and pampering in the world today." }
+                    { 
+                        title: "Deep Gratitude & Tenderness", 
+                        text: "Every ounce of kindness, strength, and warmth inside me came straight from your hands and your heart. Thank you for every quiet sacrifice, every warm hug, and for loving without limits. Today, may you feel ten times the love you’ve poured into us our whole lives. Happy Birthday, Mom." 
+                    },
+                    { 
+                        title: "Soft & Blessing-Filled", 
+                        text: "Your voice is still the safest place in the world. Wishing you a birthday overflowing with peaceful mornings, radiant health, and pure joy. You are our everything, Mom." 
+                    }
+                ]
+            },
+            femaleFriend: {
+                gender: "female",
+                label: "Female Friend ✨",
+                icon: "🧁",
+                kicker: "Celebrating Pure Sunshine",
+                badge: "✨ Certified Soul Sister & Bestie ✨",
+                signOff: "Sending You The Biggest Hug,",
+                particles: ["✨", "🦋", "🌸", "💖", "🍓"],
+                pageBg: "bg-gradient-to-br from-amber-100 via-rose-50 to-pink-100 text-amber-950",
+                navBg: "bg-white/80 border-amber-200/70 text-amber-950",
+                cardOuter: "rounded-[2.5rem] bg-gradient-to-br from-amber-200/80 via-rose-100 to-pink-200/80 border-2 border-white shadow-[0_25px_70px_-15px_rgba(251,146,60,0.3)] text-amber-950",
+                cardInner: "rounded-[2rem] bg-white/70 backdrop-blur-md border border-amber-200",
+                badgeStyle: "rounded-full bg-gradient-to-r from-amber-400 to-rose-400 text-white",
+                photoStyle: "rounded-3xl border-4 border-white shadow-amber-300/60 -rotate-2",
+                iconAnim: "anim-cute-float",
+                blob1: "bg-amber-300", blob2: "bg-rose-300", divider: "bg-amber-400",
+                titleFont: "font-cute-script text-6xl md:text-7xl text-rose-600 font-normal",
+                bodyFont: "font-cute-serif text-amber-950/90",
+                senderFont: "font-cute-script text-3xl text-rose-600",
+                ctaBtn: "bg-gradient-to-r from-amber-500 to-rose-500 text-white",
+                confettiColors: ['#fbbf24', '#fb7185', '#f472b6', '#fef08a'],
+                templates: [
+                    { 
+                        title: "Soul-Sister Warmth", 
+                        text: "You have this rare magic of making everyone around you feel deeply loved, heard, and lighter just by walking into the room. Thank you for every unfiltered laugh and golden memory. Wishing you the sweetest, most radiant year ahead!" 
+                    },
+                    { 
+                        title: "Cute Bestie Energy", 
+                        text: "Happy Birthday to the girl who makes life 100x sweeter! May your coffee always be iced, your heart always full, and your year full of dreamy surprises." 
+                    }
+                ]
+            },
+
+            // ---------------- MALE (TESTOSTERONE & ADRENALINE) ----------------
+            brother: {
+                gender: "male",
+                label: "Brother ⚡",
+                icon: "🦁",
+                kicker: "BORN TO CONQUER • BUILT DIFFERENT",
+                badge: "⚡ UNSTOPPABLE BROTHERHOOD ⚡",
+                signOff: "RESPECT & BROTHERHOOD ALWAYS,",
+                particles: ["🔥", "⚡", "🏆", "⚔️"],
+                pageBg: "bg-gradient-to-br from-zinc-950 via-slate-900 to-neutral-950 text-white",
+                navBg: "bg-zinc-950/90 border-amber-500/30 text-white",
+                cardOuter: "rounded-2xl bg-gradient-to-br from-zinc-900 via-neutral-900 to-amber-950/80 border-2 border-amber-500/60 shadow-[0_25px_80px_-10px_rgba(245,158,11,0.35)] text-white",
+                cardInner: "rounded-xl bg-black/50 backdrop-blur-md border border-amber-500/25",
+                badgeStyle: "rounded-md bg-amber-500 text-black tracking-[0.2em]",
+                photoStyle: "rounded-xl border-2 border-amber-500 shadow-[0_0_25px_rgba(245,158,11,0.4)]",
+                iconAnim: "anim-alpha-pulse",
+                blob1: "bg-amber-600", blob2: "bg-red-700", divider: "bg-amber-500",
+                titleFont: "font-alpha-display text-6xl md:text-7xl text-amber-400 tracking-wider",
+                bodyFont: "font-alpha-tech text-zinc-200 font-medium",
+                senderFont: "font-alpha-display text-3xl text-amber-400 tracking-widest",
+                ctaBtn: "bg-gradient-to-r from-amber-500 to-orange-600 text-black font-extrabold",
+                confettiColors: ['#f59e0b', '#dc2626', '#ffffff', '#fbbf24'],
+                templates: [
+                    { 
+                        title: "Alpha Brotherhood & Dominance", 
+                        text: "Same blood, iron backbone. Watching you step up, take hits without flinching, and dominate every goal you set makes me proud to call you my brother. Keep raising the bar—nothing in this world can stop a man who refuses to quit. Happy Birthday, King." 
+                    },
+                    { 
+                        title: "High-Adrenaline Hype", 
+                        text: "Another year stronger, sharper, and more dangerous. Step into this new chapter with full throttle—heavy wins, zero excuses, and legendary memories. Let’s tear it up today, bro!" 
+                    }
+                ]
+            },
+            bf: {
+                gender: "male",
+                label: "Boyfriend 🖤",
+                icon: "👑",
+                kicker: "STRENGTH • AMBITION • PRESENCE",
+                badge: "🔥 MY KING & PROTECTOR 🔥",
+                signOff: "YOURS IN EVERY BATTLE & VICTORY,",
+                particles: ["🔥", "👑", "⚡", "🖤"],
+                pageBg: "bg-gradient-to-br from-neutral-950 via-red-950/40 to-black text-white",
+                navBg: "bg-neutral-950/90 border-red-500/30 text-white",
+                cardOuter: "rounded-2xl bg-gradient-to-br from-neutral-950 via-zinc-900 to-red-950 border-2 border-red-500/60 shadow-[0_25px_80px_-10px_rgba(239,68,68,0.4)] text-white",
+                cardInner: "rounded-xl bg-black/60 backdrop-blur-md border border-red-500/30",
+                badgeStyle: "rounded-md bg-gradient-to-r from-red-600 to-amber-500 text-white tracking-[0.2em]",
+                photoStyle: "rounded-xl border-2 border-red-500 shadow-[0_0_25px_rgba(239,68,68,0.5)]",
+                iconAnim: "anim-alpha-pulse",
+                blob1: "bg-red-600", blob2: "bg-amber-600", divider: "bg-red-500",
+                titleFont: "font-alpha-display text-6xl md:text-7xl text-white tracking-wider",
+                bodyFont: "font-alpha-tech text-zinc-200 font-medium",
+                senderFont: "font-alpha-display text-3xl text-red-400 tracking-widest",
+                ctaBtn: "bg-gradient-to-r from-red-600 to-amber-500 text-white font-extrabold",
+                confettiColors: ['#ef4444', '#f59e0b', '#ffffff', '#991b1b'],
+                templates: [
+                    { 
+                        title: "High-Status Admiration & Fire", 
+                        text: "There is nothing more magnetic than a man with vision, grit, and an unshakeable heart. The way you lead, protect, and push yourself to be great commands respect every single day. Own this year completely—I’m right beside you. Happy Birthday, handsome." 
+                    },
+                    { 
+                        title: "Bold & Electric", 
+                        text: "Happy Birthday to the strongest, sharpest, most unforgettable man in my life. Tonight is all about celebrating the powerhouse you are. Get ready." 
+                    }
                 ]
             },
             dad: {
-                label: "Dad 🏆", icon: "🧭", badge: "Our Guiding Star",
-                cardBg: "bg-gradient-to-br from-stone-900 via-neutral-800 to-amber-950 border-amber-700/50 text-amber-50",
-                badgeStyle: "bg-amber-500/20 text-amber-300 border border-amber-500/30", blob1: "bg-amber-600", blob2: "bg-stone-600", divider: "bg-amber-500",
-                fontClass: "font-bold-display", confettiColors: ['#d97706', '#fef3c7', '#9ca3af'],
+                gender: "male",
+                label: "Dad 🏆",
+                icon: "🛡️",
+                kicker: "LEGACY • HONOR • UNBREAKABLE WILL",
+                badge: "🏆 THE TITAN WHO BUILT OUR WORLD 🏆",
+                signOff: "WITH ETERNAL RESPECT & PRIDE,",
+                particles: ["🏆", "🛡️", "⚡", "🔥"],
+                pageBg: "bg-gradient-to-br from-stone-950 via-neutral-900 to-amber-950/60 text-amber-50",
+                navBg: "bg-stone-950/90 border-amber-600/30 text-amber-50",
+                cardOuter: "rounded-2xl bg-gradient-to-br from-stone-900 via-neutral-900 to-amber-950 border-2 border-amber-600/70 shadow-[0_25px_80px_-10px_rgba(217,119,6,0.35)] text-amber-50",
+                cardInner: "rounded-xl bg-black/55 backdrop-blur-md border border-amber-500/30",
+                badgeStyle: "rounded-md bg-amber-600 text-white tracking-[0.2em]",
+                photoStyle: "rounded-xl border-2 border-amber-500 shadow-[0_0_25px_rgba(217,119,6,0.45)]",
+                iconAnim: "anim-alpha-pulse",
+                blob1: "bg-amber-600", blob2: "bg-stone-600", divider: "bg-amber-500",
+                titleFont: "font-alpha-display text-6xl md:text-7xl text-amber-400 tracking-wider",
+                bodyFont: "font-alpha-tech text-stone-200 font-medium",
+                senderFont: "font-alpha-display text-3xl text-amber-400 tracking-widest",
+                ctaBtn: "bg-gradient-to-r from-amber-600 to-yellow-500 text-black font-extrabold",
+                confettiColors: ['#d97706', '#fbbf24', '#ffffff', '#78350f'],
                 templates: [
-                    { title: "Respect & Gratitude", text: "Happy Birthday, Dad. Thank you for always being our steady anchor, mentor, and hero. Wishing you great health, relaxation, and pride in all you've built." }
+                    { 
+                        title: "Titan Tribute & Legacy", 
+                        text: "Real men don’t talk about strength—they live it every single day. You stood tall through every storm, carried every weight without complaining, and showed us what true honor looks like. Everything we are stands on your shoulders. Happy Birthday, Dad." 
+                    },
+                    { 
+                        title: "Commanding Respect", 
+                        text: "To the sharpest mind and strongest backbone in our family—wishing you iron health, well-earned victory, and a massive year ahead. Proud to carry your name, Dad." 
+                    }
+                ]
+            },
+            maleFriend: {
+                gender: "male",
+                label: "Male Friend 🍻",
+                icon: "🚀",
+                kicker: "NO LIMITS • PURE MOMENTUM",
+                badge: "🚀 CERTIFIED DAY-ONE HEAVYWEIGHT 🚀",
+                signOff: "TO THE TOP, BROTHER,",
+                particles: ["🚀", "⚡", "🔥", "💪"],
+                pageBg: "bg-gradient-to-br from-slate-950 via-blue-950 to-zinc-950 text-blue-50",
+                navBg: "bg-slate-950/90 border-sky-500/30 text-blue-50",
+                cardOuter: "rounded-2xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 border-2 border-sky-400/60 shadow-[0_25px_80px_-10px_rgba(56,189,248,0.35)] text-white",
+                cardInner: "rounded-xl bg-black/50 backdrop-blur-md border border-sky-400/30",
+                badgeStyle: "rounded-md bg-sky-400 text-slate-950 tracking-[0.2em]",
+                photoStyle: "rounded-xl border-2 border-sky-400 shadow-[0_0_25px_rgba(56,189,248,0.45)]",
+                iconAnim: "anim-alpha-pulse",
+                blob1: "bg-sky-500", blob2: "bg-blue-700", divider: "bg-sky-400",
+                titleFont: "font-alpha-display text-6xl md:text-7xl text-sky-400 tracking-wider",
+                bodyFont: "font-alpha-tech text-blue-100 font-medium",
+                senderFont: "font-alpha-display text-3xl text-sky-400 tracking-widest",
+                ctaBtn: "bg-gradient-to-r from-sky-400 to-blue-600 text-slate-950 font-extrabold",
+                confettiColors: ['#38bdf8', '#3b82f6', '#facc15', '#ffffff'],
+                templates: [
+                    { 
+                        title: "High-Octane Brotherhood", 
+                        text: "Iron sharpens iron. Grateful to have a brother in the trenches who pushes harder, thinks bigger, and never folds under pressure. May this year bring massive wins, heavy PRs, and unstoppable momentum. Happy Birthday, legend!" 
+                    },
+                    { 
+                        title: "Dominate The Year", 
+                        text: "Another year leveled up. Stay hungry, stay locked in, and keep shattering limits. Tonight we celebrate—next round’s on you!" 
+                    }
                 ]
             }
         };
 
         // ============================================================
-        // 3. SECURITY HELPERS (128-BIT UNGUESSABLE SLUG + SHA-256 PIN)
+        // 3. SECURITY HELPERS
         // ============================================================
         function generateHighEntropySlug() {
             const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -295,29 +506,24 @@
             return Array.from(new Uint8Array(hashBuffer), b => b.toString(16).padStart(2, '0')).join('');
         }
 
-        // ============================================================
-        // 4. SUPABASE INITIALIZATION
-        // ============================================================
         function initSupabase() {
             const badge = document.getElementById('dbStatusBadge');
             try {
                 supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-                badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800";
+                badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-500 border border-emerald-500/30";
                 badge.textContent = "● Cloud Connected";
             } catch (e) {
-                console.error("Supabase init failed:", e);
-                badge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800";
-                badge.textContent = "● Offline Mode";
+                console.error(e);
             }
         }
 
         // ============================================================
-        // 5. SAVE & FETCH WISHES VIA SECURE RPC
+        // 4. SAVE & FETCH WISHES VIA SECURE RPC
         // ============================================================
         async function saveAndGenerateLink() {
             const btn = document.getElementById('saveBtn');
             btn.disabled = true;
-            btn.textContent = "Saving Wish...";
+            btn.textContent = "Locking & Saving...";
 
             try {
                 const pin = document.getElementById('pinInput').value.trim();
@@ -339,14 +545,14 @@
 
                 const shareUrl = `${window.location.origin}${window.location.pathname}?w=${secretSlug}`;
                 document.getElementById('shareUrlOutput').value = shareUrl;
-                document.getElementById('storageUsedTag').textContent = pin ? "PIN Protected" : "Saved Securely";
+                document.getElementById('storageUsedTag').textContent = pin ? "PIN Protected" : "Private Link";
                 document.getElementById('shareResultBox').classList.remove('hidden');
                 triggerCelebration();
             } catch (err) {
-                alert("Could not save wish: " + err.message + "\n\nMake sure you ran the SQL setup script in your Supabase SQL Editor.");
+                alert("Could not save wish: " + err.message);
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = "<span>🔗 Create Private Wish Link</span>";
+                btn.innerHTML = "<span>🔗 Generate Private Wish Link</span>";
             }
         }
 
@@ -366,17 +572,15 @@
             if (!slug) return false;
 
             activeSlug = slug;
-
-            // Hide creator panel for recipient
             document.getElementById('editorPanel').classList.add('hidden');
             document.getElementById('cardContainer').classList.remove('lg:col-span-7');
-            document.getElementById('cardContainer').classList.add('lg:col-span-12', 'py-6');
+            document.getElementById('cardContainer').classList.add('lg:col-span-12', 'py-4');
             document.getElementById('createNewBtn').classList.remove('hidden');
 
             try {
                 const res = await fetchWishFromBackend(slug, null);
                 if (res.status === 'not_found') {
-                    alert("This birthday wish was not found or the link is invalid.");
+                    alert("Birthday card not found.");
                 } else if (res.status === 'pin_required') {
                     document.getElementById('mainWorkspace').classList.add('hidden');
                     document.getElementById('pinGate').classList.remove('hidden');
@@ -395,7 +599,7 @@
 
             const btn = document.getElementById('unlockBtn');
             btn.disabled = true;
-            btn.textContent = "Checking...";
+            btn.textContent = "Unlocking...";
 
             try {
                 const res = await fetchWishFromBackend(activeSlug, pin);
@@ -427,8 +631,22 @@
         }
 
         // ============================================================
-        // 6. UI HELPERS & IMAGE COMPRESSION
+        // 5. DYNAMIC VISUAL ENGINE (OXYTOCIN vs TESTOSTERONE)
         // ============================================================
+        function spawnAmbientParticles(symbols) {
+            const layer = document.getElementById('particleLayer');
+            layer.innerHTML = '';
+            for (let i = 0; i < 14; i++) {
+                const span = document.createElement('span');
+                span.className = 'particle text-xl select-none';
+                span.textContent = symbols[i % symbols.length];
+                span.style.left = `${Math.random() * 92}%`;
+                span.style.animationDuration = `${4 + Math.random() * 5}s`;
+                span.style.animationDelay = `${Math.random() * 4}s`;
+                layer.appendChild(span);
+            }
+        }
+
         function handlePhotoUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -454,17 +672,39 @@
         }
 
         function selectCategory(key, overwriteText = true) {
-            currentCategory = themes[key] ? key : 'sister';
+            currentCategory = themes[key] ? key : 'gf';
             const theme = themes[currentCategory];
+            const isFemale = theme.gender === 'female';
 
+            // Update Selector Buttons
             Object.keys(themes).forEach(k => {
                 const btn = document.getElementById(`cat-${k}`);
                 if (!btn) return;
-                btn.className = k === currentCategory
-                    ? "px-3 py-2 rounded-xl text-xs font-bold border-2 border-slate-900 bg-slate-900 text-white shadow-sm text-left"
-                    : "px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-left";
+                if (k === currentCategory) {
+                    btn.className = isFemale
+                        ? "px-3 py-2.5 rounded-xl text-xs font-bold border-2 border-rose-500 bg-rose-500 text-white shadow-md text-left transition"
+                        : "px-3 py-2.5 rounded-xl text-xs font-extrabold border-2 border-amber-500 bg-zinc-900 text-amber-400 shadow-md text-left transition";
+                } else {
+                    btn.className = "px-3 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-left transition";
+                }
             });
 
+            // Update Page Atmosphere & Navbar
+            document.getElementById('pageBody').className = `min-h-screen flex flex-col transition-all duration-500 ${theme.pageBg}`;
+            document.getElementById('topNav').className = `w-full py-3.5 px-6 backdrop-blur-md border-b sticky top-0 z-30 flex justify-between items-center transition-all duration-500 ${theme.navBg}`;
+            document.getElementById('brandTitle').className = `font-extrabold text-lg tracking-tight leading-none ${isFemale ? 'text-rose-950' : 'text-white'}`;
+            document.getElementById('brandIcon').textContent = isFemale ? "🌸" : "⚡";
+
+            const vibeBadge = document.getElementById('vibeIndicator');
+            if (isFemale) {
+                vibeBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700";
+                vibeBadge.textContent = "💖 Oxytocin & Warmth Mode";
+            } else {
+                vibeBadge.className = "text-[11px] font-extrabold px-2.5 py-0.5 rounded-md bg-zinc-900 text-amber-400";
+                vibeBadge.textContent = "🔥 High-Energy Alpha Mode";
+            }
+
+            // Populate Templates
             const select = document.getElementById('templateSelect');
             select.innerHTML = '';
             theme.templates.forEach((tpl, idx) => {
@@ -478,16 +718,29 @@
                 document.getElementById('messageInput').value = theme.templates[0].text;
             }
 
-            const card = document.getElementById('birthdayCard');
-            card.className = `w-full max-w-xl rounded-[2rem] p-8 md:p-12 shadow-2xl relative overflow-hidden transition-all duration-500 border ${theme.cardBg}`;
-            document.getElementById('cardBadge').className = `inline-block px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest shadow-sm ${theme.badgeStyle}`;
+            // Style Card Outer, Inner, Typography & Animations
+            document.getElementById('birthdayCard').className = `w-full max-w-xl p-5 md:p-7 relative overflow-hidden transition-all duration-500 ${theme.cardOuter}`;
+            document.getElementById('cardInnerFrame').className = `relative z-10 p-6 md:p-10 text-center space-y-5 transition-all duration-500 ${theme.cardInner}`;
+            document.getElementById('cardBadge').className = `inline-block px-4 py-1.5 text-[11px] font-extrabold uppercase shadow-sm ${theme.badgeStyle}`;
             document.getElementById('cardBadge').textContent = theme.badge;
-            document.getElementById('cardIcon').textContent = theme.icon;
-            document.getElementById('blob1').className = `absolute -top-20 -right-20 w-64 h-64 rounded-full blur-3xl opacity-40 pointer-events-none ${theme.blob1}`;
-            document.getElementById('blob2').className = `absolute -bottom-20 -left-20 w-64 h-64 rounded-full blur-3xl opacity-40 pointer-events-none ${theme.blob2}`;
-            document.getElementById('divider').className = `w-16 h-1 mx-auto rounded-full opacity-60 ${theme.divider}`;
-            document.getElementById('cardTitle').className = `text-4xl md:text-5xl font-bold tracking-tight ${theme.fontClass}`;
+            document.getElementById('cardKicker').textContent = theme.kicker;
+            document.getElementById('cardSignOffLabel').textContent = theme.signOff;
 
+            const iconEl = document.getElementById('cardIcon');
+            iconEl.textContent = theme.icon;
+            iconEl.className = `text-6xl py-1 inline-block ${theme.iconAnim}`;
+
+            document.getElementById('cardPhotoWrapper').className = `${uploadedPhotoDataUrl ? '' : 'hidden'} mx-auto w-36 h-36 overflow-hidden shadow-xl transition-all ${theme.photoStyle}`;
+            document.getElementById('blob1').className = `absolute -top-24 -right-24 w-72 h-72 rounded-full blur-3xl opacity-50 pointer-events-none ${theme.blob1}`;
+            document.getElementById('blob2').className = `absolute -bottom-24 -left-24 w-72 h-72 rounded-full blur-3xl opacity-50 pointer-events-none ${theme.blob2}`;
+            document.getElementById('divider').className = `w-20 h-1 mx-auto rounded-full opacity-70 ${theme.divider}`;
+
+            document.getElementById('cardTitle').className = `leading-tight ${theme.titleFont}`;
+            document.getElementById('cardMessage').className = `text-base md:text-lg leading-relaxed max-w-md mx-auto whitespace-pre-line ${theme.bodyFont}`;
+            document.getElementById('cardSender').className = `${theme.senderFont}`;
+            document.getElementById('saveBtn').className = `w-full py-3.5 rounded-xl font-bold text-sm shadow-lg hover:opacity-95 transition flex items-center justify-center gap-2 ${theme.ctaBtn}`;
+
+            spawnAmbientParticles(theme.particles);
             if (overwriteText) updateCardPreview();
         }
 
@@ -504,7 +757,15 @@
         }
 
         function triggerCelebration() {
-            confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 }, colors: themes[currentCategory].confettiColors });
+            const theme = themes[currentCategory];
+            if (theme.gender === 'female') {
+                // Soft, lingering romantic confetti shower
+                confetti({ particleCount: 90, spread: 80, scalar: 1.1, ticks: 260, origin: { y: 0.55 }, colors: theme.confettiColors });
+            } else {
+                // High-velocity twin cannon explosion for men
+                confetti({ particleCount: 70, angle: 60, spread: 65, startVelocity: 55, origin: { x: 0.1, y: 0.7 }, colors: theme.confettiColors });
+                confetti({ particleCount: 70, angle: 120, spread: 65, startVelocity: 55, origin: { x: 0.9, y: 0.7 }, colors: theme.confettiColors });
+            }
         }
 
         function copyGeneratedLink() {
@@ -520,21 +781,27 @@
             window.location.href = window.location.pathname;
         }
 
-        // Initialize
+        // Boot
         (async function init() {
-            const grid = document.getElementById('categoryGrid');
+            const femaleGrid = document.getElementById('femaleGrid');
+            const maleGrid = document.getElementById('maleGrid');
+
             Object.keys(themes).forEach(key => {
                 const btn = document.createElement('button');
                 btn.id = `cat-${key}`;
                 btn.onclick = () => selectCategory(key);
                 btn.textContent = themes[key].label;
-                grid.appendChild(btn);
+                if (themes[key].gender === 'female') {
+                    femaleGrid.appendChild(btn);
+                } else {
+                    maleGrid.appendChild(btn);
+                }
             });
 
             initSupabase();
             const isViewingShared = await checkUrlForSharedWish();
             if (!isViewingShared) {
-                selectCategory('sister');
+                selectCategory('gf');
             }
         })();
     </script>
